@@ -1,0 +1,108 @@
+{
+  "name": "Kestrel (single stage, Cesaroni M1670)",
+  "launch": {
+    "elevation_m": 1400,
+    "rail_length": 5.2,
+    "inclination": 85,
+    "heading": 90,
+    "wind": [
+      [
+        0,
+        3,
+        270
+      ],
+      [
+        500,
+        6,
+        270
+      ],
+      [
+        1500,
+        9,
+        290
+      ],
+      [
+        3000,
+        14,
+        300
+      ]
+    ],
+    "latitude": 32.99,
+    "longitude": -106.97
+  },
+  "stages": [
+    {
+      "name": "Kestrel",
+      "length": 2.55,
+      "diameter": 0.127,
+      "dry_mass": 16.0,
+      "dry_cg": 1.45,
+      "dry_inertia": [
+        6.8,
+        0.038
+      ],
+      "cd": [
+        [
+          0.0,
+          0.48
+        ],
+        [
+          0.6,
+          0.46
+        ],
+        [
+          0.9,
+          0.55
+        ],
+        [
+          1.05,
+          0.72
+        ],
+        [
+          1.3,
+          0.66
+        ],
+        [
+          2.0,
+          0.52
+        ],
+        [
+          3.0,
+          0.42
+        ]
+      ],
+      "nose": {
+        "kind": "vonKarman",
+        "length": 0.55
+      },
+      "fins": {
+        "count": 4,
+        "root_chord": 0.25,
+        "tip_chord": 0.1,
+        "span": 0.135,
+        "sweep": 0.13,
+        "position": 2.27
+      },
+      "motor": {
+        "eng": "../motors/Cesaroni_6026M1670-P.eng",
+        "position": 2.151
+      },
+      "parachutes": [
+        {
+          "name": "drogue",
+          "cd_s": 0.35,
+          "trigger": "apogee",
+          "delay": 1.0,
+          "lag": 0.5
+        },
+        {
+          "name": "main",
+          "cd_s": 4.5,
+          "trigger": 450,
+          "delay": 0.0,
+          "lag": 1.5
+        }
+      ]
+    }
+  ]
+}

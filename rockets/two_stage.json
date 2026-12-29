@@ -1,0 +1,195 @@
+{
+  "name": "Peregrine (two stage, Cesaroni M2250 + L995)",
+  "launch": {
+    "elevation_m": 1400,
+    "rail_length": 5.2,
+    "inclination": 86,
+    "heading": 90,
+    "wind": [
+      [
+        0,
+        3,
+        270
+      ],
+      [
+        500,
+        6,
+        270
+      ],
+      [
+        1500,
+        9,
+        290
+      ],
+      [
+        3000,
+        14,
+        300
+      ],
+      [
+        8000,
+        22,
+        290
+      ]
+    ],
+    "latitude": 32.99,
+    "longitude": -106.97
+  },
+  "stack_cd": [
+    [
+      0.0,
+      0.58
+    ],
+    [
+      0.6,
+      0.55
+    ],
+    [
+      0.9,
+      0.66
+    ],
+    [
+      1.05,
+      0.86
+    ],
+    [
+      1.3,
+      0.79
+    ],
+    [
+      2.0,
+      0.62
+    ],
+    [
+      3.0,
+      0.5
+    ]
+  ],
+  "stages": [
+    {
+      "name": "Sustainer",
+      "length": 1.9,
+      "diameter": 0.127,
+      "dry_mass": 9.5,
+      "dry_cg": 1.05,
+      "dry_inertia": [
+        2.3,
+        0.022
+      ],
+      "cd": [
+        [
+          0.0,
+          0.46
+        ],
+        [
+          0.6,
+          0.44
+        ],
+        [
+          0.9,
+          0.53
+        ],
+        [
+          1.05,
+          0.7
+        ],
+        [
+          1.3,
+          0.64
+        ],
+        [
+          2.0,
+          0.5
+        ],
+        [
+          3.0,
+          0.4
+        ]
+      ],
+      "nose": {
+        "kind": "vonKarman",
+        "length": 0.55
+      },
+      "fins": {
+        "count": 4,
+        "root_chord": 0.22,
+        "tip_chord": 0.08,
+        "span": 0.125,
+        "sweep": 0.13,
+        "position": 1.66
+      },
+      "ignition_delay": 2.0,
+      "motor": {
+        "eng": "../motors/Cesaroni_3618L995-P.eng",
+        "position": 1.637
+      },
+      "parachutes": [
+        {
+          "name": "drogue",
+          "cd_s": 0.25,
+          "trigger": "apogee",
+          "delay": 1.0,
+          "lag": 0.5
+        },
+        {
+          "name": "main",
+          "cd_s": 2.6,
+          "trigger": 450,
+          "delay": 0.0,
+          "lag": 1.5
+        }
+      ]
+    },
+    {
+      "name": "Booster",
+      "length": 1.25,
+      "diameter": 0.127,
+      "dry_mass": 7.0,
+      "dry_cg": 0.68,
+      "dry_inertia": [
+        0.95,
+        0.017
+      ],
+      "cd": [
+        [
+          0.0,
+          0.8
+        ],
+        [
+          0.9,
+          0.9
+        ],
+        [
+          1.1,
+          1.1
+        ],
+        [
+          2.0,
+          0.95
+        ]
+      ],
+      "fins": {
+        "count": 4,
+        "root_chord": 0.28,
+        "tip_chord": 0.12,
+        "span": 0.17,
+        "sweep": 0.14,
+        "position": 0.95
+      },
+      "separation_delay": 0.5,
+      "motor": {
+        "eng": "../motors/Cesaroni_5472M2250-P.eng",
+        "position": 0.919
+      },
+      "parachutes": [
+        {
+          "name": "booster chute",
+          "cd_s": 1.6,
+          "trigger": "apogee",
+          "delay": 1.0,
+          "lag": 1.0
+        }
+      ]
+    }
+  ]
+}

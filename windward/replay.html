@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__ flight replay</title>
+<style>
+:root{color-scheme:dark;
+ --deck:#16223f;--panel:rgba(20,31,61,.76);--text:#f2f4fb;--soft:#a9b6d6;--line:rgba(190,205,245,.17);
+ --dawn:#ffc59a;--b0:#5aa9ff;--b1:#ff8a52;--b2:#3fdcae;
+ --panel-w:312px;--gap:16px}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--deck);color:var(--text);font:15px/1.4 Bahnschrift,"DIN Alternate",Barlow,system-ui,sans-serif;
+ display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
+#view{grid-area:1/1;position:relative;overflow:hidden;background:#8ea9c9}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#scene:active{cursor:grabbing}
+
+.glass{background:var(--panel);border:1px solid var(--line);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);box-shadow:0 14px 40px rgba(12,20,46,.26)}
+
+#hud{grid-area:1/1;z-index:1;align-self:start;justify-self:start;width:var(--panel-w);margin:var(--gap);max-height:calc(100% - 2 * var(--gap));overflow-y:auto;border-radius:18px;padding:20px 22px 22px}
+h1{margin:0;font-size:38px;line-height:1;font-weight:600;font-stretch:75%;letter-spacing:.005em;overflow-wrap:anywhere}
+#phase{margin:8px 0 0;color:var(--soft);display:flex;gap:9px;align-items:baseline}
+#phase::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--tint,var(--b0));box-shadow:0 0 10px var(--tint,var(--b0))}
+dl{margin:0;display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+dt{font-size:14px;color:var(--soft)}
+dd{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+dd small{font-size:.58em;color:var(--soft);margin-left:.14em;font-weight:400}
+.hero{grid-column:1/-1;display:flex;flex-direction:column-reverse;margin-top:18px}
+.hero dd{font-size:88px;line-height:.95;font-weight:300;font-stretch:75%;letter-spacing:-.01em}
+.hero dd small{font-size:.34em;margin-left:.2em}
+.hero dt{margin-top:2px}
+.speed{grid-column:1/-1;margin-top:14px;padding-bottom:16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline}
+.speed dd{font-size:38px;line-height:1;font-weight:400;font-stretch:75%}
+.minor{padding-top:13px}
+.minor dd{font-size:22px;line-height:1.2;font-stretch:87.5%}
+
+#views{grid-area:1/1;z-index:1;align-self:start;justify-self:end;margin:var(--gap);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+fieldset{border-radius:12px;margin:0;padding:4px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+button,select{font:inherit;color:inherit;min-height:40px;border:1px solid transparent;background:transparent;border-radius:9px;padding:0 13px;cursor:pointer}
+button:hover,select:hover{background:rgba(190,205,245,.14)}
+button[aria-pressed=true]{background:var(--dawn);color:#1a2344;font-weight:600}
+:focus-visible{outline:2px solid var(--dawn);outline-offset:2px}
+button i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+button[aria-pressed=true] i{box-shadow:0 0 0 2px #1a2344}
+option{background:var(--deck)}
+
+#note{position:absolute;right:120px;bottom:16px;margin:0 0 0 calc(var(--panel-w) + 2 * var(--gap));font-size:13px;line-height:1.35;text-align:right;color:var(--text);background:var(--panel);padding:7px 12px;border-radius:9px}
+#zoom{position:absolute;right:var(--gap);bottom:var(--gap);display:flex;gap:4px;padding:4px;border-radius:12px}
+#zoom button{width:40px;padding:0;font-size:20px;min-height:34px}
+
+footer{grid-area:2/1;position:relative;z-index:2;background:linear-gradient(#1b294c,var(--deck));border-top:1px solid rgba(255,197,154,.35);padding:12px var(--gap) 14px;display:grid;grid-template-columns:var(--panel-w) minmax(0,1fr);gap:10px var(--gap)}
+#transport{display:grid;grid-template-columns:1fr auto;gap:10px;align-content:center;padding:0 4px}
+#clock{grid-column:1/-1;grid-row:1;font-size:50px;line-height:1;font-weight:300;font-stretch:75%;font-variant-numeric:tabular-nums;white-space:nowrap}
+#clock small{font-size:.5em;color:var(--soft);margin-right:.25em}
+#play{background:var(--text);color:#1a2344;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px}
+#play:hover{background:#fff}
+#play::before{content:"";width:11px;height:13px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+#play[data-on]::before{clip-path:polygon(0 0,36% 0,36% 100%,0 100%,0 0,64% 0,100% 0,100% 100%,64% 100%,64% 0)}
+select{border-color:var(--line)}
+#track{height:136px;position:relative;cursor:ew-resize;touch-action:none;border-radius:6px}
+#track svg{width:100%;height:100%;display:block;overflow:visible}
+#track text{font-size:12.5px;fill:var(--soft);font-variant-numeric:tabular-nums}
+#track .peak{paint-order:stroke;stroke:#19264a;stroke-width:5px;stroke-linejoin:round}
+#jumps{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;padding:3px;scrollbar-width:thin;scrollbar-color:rgba(190,205,245,.28) transparent}
+#jumps button{flex:none;font-size:14px;min-height:36px;border-color:var(--line);color:var(--soft)}
+#jumps button.past{color:var(--text);background:rgba(190,205,245,.09)}
+#jumps button.now{border-color:var(--dawn);color:var(--text)}
+#jumps span{margin-left:8px;color:var(--soft);font-variant-numeric:tabular-nums}
+#jumps .now span{color:var(--dawn)}
+
+@media(min-width:821px) and (max-height:760px){
+ #hud{padding:16px 20px}h1{font-size:30px}.hero{margin-top:8px}.hero dd{font-size:62px}
+ .speed{margin-top:8px;padding-bottom:10px}.speed dd{font-size:30px}.minor{padding-top:7px}.minor dd{font-size:19px}
+ #track{height:96px}#clock{font-size:36px}
+}
+@media(max-width:820px){
+ :root{--gap:10px}
+ html,body{height:auto;min-height:100%}
+ body{grid-template:minmax(320px,56vh) auto auto/minmax(0,1fr)}
+ #hud{grid-area:2/1;width:auto;justify-self:stretch;margin:0;max-height:none;border:0;border-radius:0;box-shadow:none;background:var(--deck);padding:14px 16px}
+ h1{font-size:28px}#phase{margin-top:4px}
+ dl{grid-template-columns:repeat(3,1fr);column-gap:12px}
+ .hero,.speed{grid-column:auto;margin-top:12px;padding:0;border:0;display:flex;flex-direction:column-reverse;justify-content:flex-end}
+ .hero{grid-column:span 2}
+ .hero dd{font-size:56px}.speed dd{font-size:32px}.speed dt{margin-top:2px}
+ .minor{padding-top:10px}.minor dd{font-size:19px}
+ #views{gap:6px}
+ button{padding:0 10px}
+ #note{left:var(--gap);right:auto;bottom:var(--gap);margin:0 116px 0 0;text-align:left;font-size:12px}
+ footer{grid-area:3/1;grid-template-columns:minmax(0,1fr)}
+ #transport{grid-template-columns:auto auto 1fr;align-items:center}
+ #clock{grid-column:3;grid-row:1;font-size:34px;text-align:right}
+ #play{width:104px}
+ #track{height:92px}
+}
+</style>
+</head>
+<body>
+<div id="view">
+ <canvas id="scene" aria-label="3D view of the rocket. Drag to orbit, scroll to zoom."></canvas>
+ <p id="note"></p>
+ <div id="zoom" class="glass"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
+</div>
+<div id="views">
+ <fieldset id="cams" class="glass"><legend>Camera</legend></fieldset>
+ <fieldset id="follow" class="glass"><legend>Follow</legend></fieldset>
+</div>
+<aside id="hud" class="glass">
+ <h1>__TITLE__</h1><p id="phase"></p>
+ <dl>
+  <div class="hero"><dt>Altitude above ground</dt><dd><span id="r-alt"></span><small>m</small></dd></div>
+  <div class="speed"><dt>Speed</dt><dd><span id="r-speed"></span><small>m/s</small></dd></div>
+  <div class="minor"><dt>Mach</dt><dd id="r-mach"></dd></div>
+  <div class="minor"><dt>Acceleration</dt><dd><span id="r-acc"></span><small>g</small></dd></div>
+  <div class="minor"><dt>Thrust</dt><dd><span id="r-thrust"></span><small>N</small></dd></div>
+  <div class="minor"><dt>Angle of attack</dt><dd id="r-aoa"></dd></div>
+  <div class="minor"><dt>From the pad</dt><dd><span id="r-dist"></span><small>m</small></dd></div>
+  <div class="minor"><dt>Wind here</dt><dd><span id="r-wind"></span><small>m/s</small></dd></div>
+ </dl>
+</aside>
+<footer>
+ <div id="transport">
+  <button id="play">Play</button>
+  <select id="rate" aria-label="Playback speed">
+   <option value="0">Auto speed</option><option value="0.1">0.1×</option><option value="0.5">0.5×</option>
+   <option value="1">1×</option><option value="4">4×</option><option value="16">16×</option>
+  </select>
+  <span id="clock"></span>
+ </div>
+ <div id="track" role="slider" tabindex="0" aria-label="Flight time" aria-valuemin="0"><svg aria-hidden="true"></svg></div>
+ <div id="jumps"></div>
+</footer>
+<script type="application/json" id="flight">__FLIGHT__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('flight').textContent);
+const $ = id => document.getElementById(id);
+const COLORS = ['#5aa9ff', '#ff8a52', '#3fdcae'];
+const RGB = COLORS.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
+const G = 9.80665;
+
+// ---------- vectors ----------
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+const mix = (a, b, k) => a + (b - a) * k;
+const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+const rgb = (c, k = 1, a = 1) => `rgba(${c.map(v => Math.round(clamp(v * k, 0, 255))).join()},${a})`;
+
+// ---------- flight data ----------
+const el = D.rail.inclination * Math.PI / 180, az = D.rail.heading * Math.PI / 180;
+const RAIL = [Math.cos(el) * Math.sin(az), Math.cos(el) * Math.cos(az), Math.sin(el)];
+const T_END = Math.max(...D.bodies.map(b => b.samples.t.at(-1)));
+const stackLength = stages => stages.reduce((s, g) => s + g.length, 0);
+// The simulation puts the centre of gravity at the origin on the pad.
+// Slide the drawing up the rail so that the tail stands on the ground instead.
+const LIFT = stackLength(D.bodies[0].stages) - D.bodies[0].samples.cg[0];
+
+D.bodies.forEach((b, i) => {
+  const s = b.samples;
+  b.index = i;
+  b.end = s.t.at(-1);
+  b.iTop = s.z.indexOf(Math.max(...s.z));
+  b.lastNose = s.nx.findLastIndex(v => v !== null);
+  b.maxThrust = Math.max(1, ...s.thrust);
+  b.path = s.t.map((_, j) => place(b, s.x[j], s.y[j], s.z[j], j <= b.iTop));
+});
+
+function place(b, x, y, z, rising) {
+  const k = rising ? 1 : clamp(z / b.samples.z[b.iTop], 0, 1);
+  return add([x, y, z], RAIL, LIFT * k);
+}
+
+// Stages still attached: the top body loses one from the bottom at each separation.
+function stagesAt(b, t) {
+  if (b.index) return b.stages;
+  return b.stages.slice(0, b.stages.length - D.bodies.filter(o => o.index && o.start <= t).length);
+}
+
+function stateAt(b, t) {
+  const s = b.samples;
+  let lo = 0, hi = s.t.length - 1;
+  t = clamp(t, s.t[0], b.end);
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s.t[m] <= t) lo = m; else hi = m - 1; }
+  const j = Math.min(lo + 1, s.t.length - 1), span = s.t[j] - s.t[lo], k = span > 0 ? (t - s.t[lo]) / span : 0;
+  const at = key => s[key][lo] === null ? null : s[key][j] === null ? s[key][lo] : mix(s[key][lo], s[key][j], k);
+  const o = {i: lo, t};
+  for (const key of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'speed', 'mach', 'accel', 'aoa', 'thrust', 'cg']) o[key] = at(key);
+  o.pos = lo === j ? b.path[lo] : add(b.path[lo], sub(b.path[j], b.path[lo]), k);
+  o.landed = b.landed && t >= b.end;
+  o.chute = b.chutes.findLast(c => c.t <= t) || null;
+  o.stages = stagesAt(b, t);
+  o.length = stackLength(o.stages);
+  if (s.nx[lo] !== null) o.nose = norm([at('nx'), at('ny'), at('nz')]);
+  else {
+    // Attitude is not simulated under a parachute: swing to hanging nose-up.
+    const n = b.lastNose, from = [s.nx[n] + .02, s.ny[n], s.nz[n]];
+    const h = smooth((t - b.chutes[0].t) / 1.6);
+    o.nose = norm(add(from.map(v => v * (1 - h)), [0, 0, 1], h));
+  }
+  if (o.landed) {
+    o.nose = norm([o.vx || 1, o.vy, 0]);
+    o.pos = [o.x, o.y, o.stages[0].diameter];
+  }
+  o.open = 0;
+  if (o.chute && !o.landed) {
+    const c = o.stages.map(g => g.chutes[o.chute.name]).find(Boolean);
+    const before = b.chutes[b.chutes.indexOf(o.chute) - 1];
+    const size = d => Math.sqrt(4 * d.cd_s / (1.5 * Math.PI));      // assumes Cd 1.5
+    const prior = before ? size(o.stages.map(g => g.chutes[before.name]).find(Boolean)) : .15;
+    o.open = 1;
+    o.canopy = mix(prior, size(c), smooth((t - o.chute.t) / Math.max(c.lag, .1)));
+  }
+  o.span = o.length + (o.open ? o.canopy * 1.9 : 0);
+  return o;
+}
+
+function windAt(z) {
+  const w = D.wind;
+  if (z <= w[0][0]) return [w[0][1], w[0][2]];
+  for (let i = 1; i < w.length; i++) if (z < w[i][0]) {
+    const k = (z - w[i - 1][0]) / (w[i][0] - w[i - 1][0]);
+    return [mix(w[i - 1][1], w[i][1], k), mix(w[i - 1][2], w[i][2], k)];
+  }
+  return w.at(-1).slice(1);
+}
+
+// ---------- camera ----------
+const canvas = $('scene'), c = canvas.getContext('2d');
+let W = 1, H = 1, eye, fwd, right, up, F, cx, cy;
+const drift = Math.atan2(D.bodies[0].samples.y.at(-1), D.bodies[0].samples.x.at(-1) || 1);
+const CAMS = {
+  chase: {label: 'Chase', yaw: drift - 1.9, pitch: .17, zoom: 1},
+  whole: {label: 'Whole flight', yaw: drift - 1.75, pitch: .2, zoom: 1},
+  pad: {label: 'From pad', yaw: drift - 1.75, pitch: .035, zoom: 1},
+};
+const box = [0, 1, 2].map(a => {
+  const v = D.bodies.flatMap(b => b.path.map(p => p[a]));
+  return [Math.min(0, ...v), Math.max(0, ...v)];
+});
+const MID = box.map(([a, b]) => (a + b) / 2), RADIUS = Math.hypot(...box.map(([a, b]) => b - a)) / 2;
+let mode = 'chase', follow = 0;
+
+function hudEdge() {
+  const h = $('hud').getBoundingClientRect(), v = $('view').getBoundingClientRect();
+  return h.top < v.bottom - 1 ? h.right - v.left : 0;
+}
+function aim(s) {
+  // keep the rocket centred in the part of the view the instrument panel leaves open
+  const inset = hudEdge();
+  const cam = CAMS[mode], m = Math.max(Math.min(W - inset, H), 1);   // the view has no size before first layout
+  const back = [Math.cos(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch)];
+  F = m * .95; cx = (W + inset) / 2; cy = H / 2;
+  // middle of rocket plus canopy, rather than the centre of gravity
+  let target = add(s.pos, s.nose, s.cg - s.length / 2);
+  if (s.open) target = add(target, [0, 0, 1], (s.span - s.length) / 2);
+  if (mode === 'chase') eye = add(target, back, Math.max(s.span, 1) * 1.6 / cam.zoom);
+  else if (mode === 'whole') { target = MID; eye = add(MID, back, RADIUS * 2.2 / cam.zoom); }
+  else {
+    eye = add([0, 0, 1.7], back, 40);
+    const d = Math.hypot(...sub(target, eye));
+    F = clamp(m * .42 * d / s.span, m * .9, m * 45) * cam.zoom;   // a tracking telephoto lens
+  }
+  eye[2] = Math.max(eye[2], .5);
+  fwd = norm(sub(target, eye));
+  right = norm([fwd[1], -fwd[0], 0]);
+  up = cross(right, fwd);
+}
+const NEAR = .15;
+const depth = p => dot(sub(p, eye), fwd);
+function project(p) {
+  const d = sub(p, eye), z = dot(d, fwd);
+  return [cx + F * dot(d, right) / z, cy - F * dot(d, up) / z, z];
+}
+// Add a 3D polyline to the current path, clipped at the near plane.
+function trace(points) {
+  let pen = false;
+  for (let i = 1; i < points.length; i++) {
+    let a = points[i - 1], b = points[i];
+    const za = depth(a), zb = depth(b);
+    if (za < NEAR && zb < NEAR) { pen = false; continue; }
+    if (za < NEAR) { a = add(a, sub(b, a), (NEAR - za) / (zb - za)); pen = false; }
+    let cut = false;
+    if (zb < NEAR) { b = add(a, sub(b, a), (za - NEAR) / (za - zb)); cut = true; }
+    if (!pen) c.moveTo(...project(a).slice(0, 2));
+    c.lineTo(...project(b).slice(0, 2));
+    pen = !cut;
+  }
+}
+function line(points, style, width, dash = []) {
+  c.beginPath(); trace(points);
+  c.strokeStyle = style; c.lineWidth = width; c.setLineDash(dash); c.stroke(); c.setLineDash([]);
+}
+function label(text, p, dx = 8, dy = -8) {
+  if (depth(p) < NEAR) return;
+  const [x, y] = project(p);
+  c.font = '13px Bahnschrift,"DIN Alternate",system-ui,sans-serif';
+  c.fillStyle = 'rgba(20,31,61,.74)';
+  c.beginPath();
+  const box = [x + dx - 7, y + dy - 14, c.measureText(text).width + 14, 20];
+  if (c.roundRect) c.roundRect(...box, 6); else c.rect(...box);
+  c.fill();
+  c.fillStyle = '#f2f4fb'; c.fillText(text, x + dx, y + dy);
+}
+
+// ---------- scenery ----------
+// A point infinitely far away in direction d, or null when it is behind the camera.
+function skyPoint(d) {
+  const z = dot(d, fwd);
+  return z < .2 ? null : [cx + F * dot(d, right) / z, cy - F * dot(d, up) / z];
+}
+// Distant ranges around the dry lake: scenery only, the simulated ground is flat.
+function drawRange(seed, height, fill) {
+  const from = Math.atan2(fwd[1], fwd[0]) + Math.PI, top = [], foot = [];
+  for (let i = 0; i <= 720; i++) {
+    const a = from + i * Math.PI / 360;
+    const h = height * Math.max(.12, .5 + .24 * Math.sin(3 * a + seed) + .17 * Math.sin(7 * a + 2.3 * seed)
+      + .1 * Math.sin(17 * a + 3.1 * seed) + .05 * Math.sin(43 * a + 5 * seed) + .025 * Math.sin(97 * a + seed));
+    const p = skyPoint([Math.cos(a), Math.sin(a), h]), q = skyPoint([Math.cos(a), Math.sin(a), 0]);
+    if (p && q) { top.push(p); foot.push(q); }
+  }
+  if (top.length < 2) return;
+  c.beginPath();
+  top.concat(foot.reverse()).forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p));
+  c.fillStyle = fill; c.fill();
+}
+function drawWorld() {
+  const flat = Math.hypot(fwd[0], fwd[1]);
+  const horizon = clamp(cy + F * fwd[2] / Math.max(flat, 1e-6), -1e5, 1e5);
+  const high = clamp(eye[2] / 9000, 0, 1);
+  const tone = (low, top, a = 1) => rgb(low.map((v, i) => mix(v, top[i], high)), 1, a);
+  const skyline = Math.min(horizon, H * 1.15);        // looking steeply up still shows a gradient
+  const sky = c.createLinearGradient(0, skyline - H * 1.1, 0, skyline);
+  sky.addColorStop(0, tone([33, 52, 101], [8, 15, 42]));
+  sky.addColorStop(.42, tone([74, 112, 170], [30, 58, 116]));
+  sky.addColorStop(.74, tone([140, 165, 204], [86, 122, 176]));
+  sky.addColorStop(.91, tone([229, 194, 190], [170, 178, 208]));
+  sky.addColorStop(1, tone([255, 214, 170], [238, 208, 192]));
+  c.fillStyle = sky; c.fillRect(0, 0, W, H);
+  const sun = skyPoint(SUN);
+  if (sun) {
+    const glow = c.createRadialGradient(...sun, 0, ...sun, F * .5);
+    glow.addColorStop(0, 'rgba(255,250,232,1)'); glow.addColorStop(.03, 'rgba(255,240,205,.95)');
+    glow.addColorStop(.09, 'rgba(255,205,150,.3)'); glow.addColorStop(1, 'rgba(255,190,140,0)');
+    c.fillStyle = glow; c.fillRect(0, 0, W, H);
+  }
+  if (horizon > -H && horizon < H * 2) {
+    drawRange(1.7, .075, tone([152, 130, 163], [150, 155, 190]));
+    drawRange(4.2, .042, tone([120, 96, 132], [128, 130, 168]));
+  }
+  if (horizon < H) {
+    const top = Math.max(horizon, -H);
+    const land = c.createLinearGradient(0, horizon, 0, horizon + H * .85);
+    land.addColorStop(0, tone([222, 180, 164], [200, 184, 188])); land.addColorStop(.035, '#d9b49b');
+    land.addColorStop(.3, '#bd9781'); land.addColorStop(1, '#80605a');
+    c.fillStyle = land; c.fillRect(0, top, W, H - top);
+  }
+  // ground grid: the spacing that suits the camera height fades in
+  for (const step of [2, 10, 50, 250, 1250]) {
+    const fit = 1 - Math.abs(Math.log(Math.max(eye[2], 1) / (step * .5)) / Math.log(5));
+    if (fit <= .03) continue;
+    const reach = step * 14, x0 = Math.round(eye[0] / step) * step, y0 = Math.round(eye[1] / step) * step;
+    c.lineWidth = 1;
+    for (let i = -14; i <= 14; i++) for (let j = -14; j < 14; j += 2) {
+      const fade = 1 - Math.hypot(i, j + 1) / 14;
+      if (fade <= 0) continue;
+      c.strokeStyle = `rgba(82,52,50,${.34 * fit * fade})`;
+      c.beginPath();
+      trace([[x0 + i * step, y0 + j * step, 0], [x0 + i * step, y0 + (j + 2) * step, 0]]);
+      trace([[x0 + j * step, y0 + i * step, 0], [x0 + (j + 2) * step, y0 + i * step, 0]]);
+      c.stroke();
+    }
+  }
+  // distance rings around the pad
+  const far = Math.max(...D.bodies.flatMap(b => b.path.map(p => Math.hypot(p[0], p[1]))));
+  const gap = [50, 100, 250, 500, 1000, 2000, 5000].find(g => far / g <= 4) || 10000;
+  for (let r = gap; r <= far + gap; r += gap) {
+    line(Array.from({length: 97}, (_, i) => [r * Math.cos(i * Math.PI / 48), r * Math.sin(i * Math.PI / 48), 0]), 'rgba(255,232,214,.36)', 1.2);
+    if (mode === 'whole') label(r >= 1000 ? `${r / 1000} km` : `${r} m`, [r * Math.cos(drift + .8), r * Math.sin(drift + .8), 0], -14, 5);
+  }
+  if (mode === 'whole') label('N', [0, Math.ceil(far / gap) * gap * 1.08, 0], -5, 5);
+}
+
+function drawPad() {
+  const side = norm(cross(RAIL, [0, 1, .001])), off = add([0, 0, 0], side, D.bodies[0].stages[0].diameter * .5 + .06);
+  if (depth([0, 0, 0]) > NEAR && F * 3 / depth([0, 0, 0]) > 3) {
+    const pad = [[-1.3, -1.3, 0], [1.3, -1.3, 0], [1.3, 1.3, 0], [-1.3, 1.3, 0]];
+    if (pad.every(p => depth(p) > NEAR)) {
+      c.beginPath(); trace([...pad, pad[0]]); c.fillStyle = '#6d6470'; c.fill();
+    }
+    const w = clamp(F * .07 / Math.max(depth(off), 1), 1, 14);
+    const top = add(off, RAIL, D.rail.length);
+    line([off, top], '#252d45', w);
+    line([add(off, side, .9), add(off, RAIL, D.rail.length * .45)], '#252d45', w * .6);
+  }
+  if (mode === 'whole') label('Pad', [0, 0, 0], -30, 16);
+}
+
+const SPECKS = Array.from({length: 90}, (_, i) => [1, 2, 3].map(k => (Math.sin(i * 127.1 + k * 311.7) * 43758.5453 % 1 + 1) % 1));
+function drawSpecks(s) {               // fixed points in the air, for a sense of speed
+  if (mode !== 'chase' || s.landed) return;
+  const size = 26, v = [s.vx, s.vy, s.vz];
+  c.lineCap = 'round';
+  for (const q of SPECKS) {
+    const p = q.map((n, a) => { const d = n * size - s.pos[a]; return s.pos[a] + ((d % size) + size) % size - size / 2; });
+    if (p[2] < 0) continue;
+    const z = depth(p);
+    if (z < .8) continue;
+    const alpha = .32 * clamp(1 - z / 26, 0, 1) * clamp(s.speed / 25, 0, 1);
+    line([p, add(p, v, .022)], `rgba(255,255,255,${alpha})`, 1.4);
+  }
+  c.lineCap = 'butt';
+}
+
+// ---------- trajectory and smoke ----------
+// A translucent wall from a track down to the ground, so height reads at a glance.
+function curtain(points, b) {
+  const step = Math.max(1, Math.floor(points.length / 200));
+  const top = points.filter((p, i) => i % step === 0 || i === points.length - 1).filter(p => depth(p) > NEAR);
+  const all = top.concat(top.map(p => [p[0], p[1], 0]).reverse()).filter(p => depth(p) > NEAR);
+  if (top.length < 2) return;
+  c.beginPath();
+  all.forEach((p, i) => { const q = project(p); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); });
+  c.fillStyle = rgb(RGB[b.index % 3], 1, .13); c.fill();
+}
+function drawPaths(t) {
+  for (const b of D.bodies) {
+    const near = mode !== 'whole';
+    if (!near) {
+      line(b.path.map(p => [p[0], p[1], 0]), rgb(RGB[b.index % 3], .55, .65), 1.4, [4, 4]);
+      line(b.path, 'rgba(242,244,251,.5)', 1.3, [1, 4]);
+      if (b.landed) label(`${b.name} lands`, [b.path.at(-1)[0], b.path.at(-1)[1], 0], 9, b.index % 2 ? 24 : -8);
+    }
+    if (t < b.start) continue;
+    const s = stateAt(b, t);
+    const past = b.path.slice(0, s.i + 1).concat([s.pos]);
+    if (!near) curtain(past, b);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    if (!near) line(past, rgb(RGB[b.index % 3], 1, .28), 9);
+    line(past, rgb(RGB[b.index % 3], 1, near ? .7 : 1), near ? 1.8 : 2.8);
+    c.lineCap = 'butt'; c.lineJoin = 'miter';
+    if (!near && !s.landed) line([s.pos, [s.pos[0], s.pos[1], 0]], 'rgba(242,244,251,.7)', 1, [2, 4]);
+  }
+}
+// One soft puff, drawn once and stamped along the burn.
+const PUFF = document.createElement('canvas');
+{
+  PUFF.width = PUFF.height = 96;
+  const g = PUFF.getContext('2d'), fill = g.createRadialGradient(46, 40, 0, 48, 48, 48);
+  fill.addColorStop(0, 'rgba(255,247,238,1)'); fill.addColorStop(.45, 'rgba(246,230,225,.78)');
+  fill.addColorStop(.78, 'rgba(199,184,205,.3)'); fill.addColorStop(1, 'rgba(190,178,205,0)');
+  g.fillStyle = fill; g.fillRect(0, 0, 96, 96);
+}
+function drawSmoke(t) {
+  const b = D.bodies[0], s = b.samples;
+  let last = null;
+  for (let i = 0; i < s.t.length && s.t[i] <= t && s.t[i] <= s.t[b.iTop]; i++) {
+    let when = s.t[i], p = b.path[i], burning = s.thrust[i] > 0;
+    if (i + 1 < s.t.length && s.t[i + 1] > t) { const n = stateAt(b, t); when = t; p = n.pos; burning = n.thrust > 0; }
+    if (!burning) { last = null; continue; }
+    const age = t - when, w = windAt(p[2]);
+    const at = add(add(p, [s.nx[i], s.ny[i], s.nz[i]], s.cg[i] - stackLength(stagesAt(b, when))), [w[0], w[1], .3], age * .8);
+    const z = depth(at);
+    const now = {q: z > 1.5 ? project(at) : null, r: z > 1.5 ? Math.min(F * (.11 + .8 * Math.sqrt(age)) / z, H * .25) : 0, a: .7 * Math.exp(-age / 11)};
+    if (last && last.q && now.q && now.a > .01) {
+      const dx = now.q[0] - last.q[0], dy = now.q[1] - last.q[1];
+      const n = clamp(Math.ceil(Math.hypot(dx, dy) / Math.max((last.r + now.r) * .2, 1)), 1, 60);
+      for (let j = 0; j < n; j++) {
+        const k = (j + 1) / n, seed = SPECKS[(i * 7 + j) % SPECKS.length];
+        const r = mix(last.r, now.r, k) * (1.15 + .7 * seed[2]);
+        const x = mix(last.q[0], now.q[0], k) + (seed[0] - .5) * r * .6;
+        const y = mix(last.q[1], now.q[1], k) + (seed[1] - .5) * r * .6;
+        if (x < -r || y < -r || x > W + r || y > H + r) continue;
+        c.globalAlpha = now.a * clamp(2.4 / n + .3, 0, .8);
+        c.drawImage(PUFF, x - r, y - r, r * 2, r * 2);
+      }
+    }
+    last = now;
+  }
+  c.globalAlpha = 1;
+}
+
+// ---------- rocket ----------
+const SUN = norm([-.68, -.6, .42]);       // a low morning sun
+const PAINT = [242, 240, 238], DARK = [46, 50, 68], SEG = 24;
+// Warm light from the sun, cool fill from the sky.
+function lit(color, normal) {
+  const sun = Math.max(0, dot(normal, SUN)), fill = .6 + .08 * normal[2], glint = 70 * sun ** 8;
+  return rgb(color.map((v, i) => v * (fill * [.88, .93, 1.08][i] + sun * [.55, .45, .34][i]) + glint));
+}
+function noseRadius(kind, k) {        // k from 0 at the tip to 1 at the base
+  if (kind === 'conical') return k;
+  if (kind === 'ogive') return Math.sin(Math.acos(1 - k)) ** 1.0 * .35 + k * (2 - k) * .65;
+  const th = Math.acos(1 - 2 * k);
+  return Math.sqrt((th - Math.sin(2 * th) / 2) / Math.PI);
+}
+function rocketFaces(b, s, k, fat, faces) {
+  const n = s.nose, q = 1 + Math.max(n[2], -.9999);
+  const e1 = [1 - n[0] * n[0] / q, -n[0] * n[1] / q, -n[0]], e2 = [-n[0] * n[1] / q, 1 - n[1] * n[1] / q, -n[1]];
+  const dir = a => add(e1.map(v => v * Math.cos(a)), e2, Math.sin(a));
+  const at = (station, r, a) => add(add(s.pos, n, (s.cg - station) * k), dir(a), r * k * fat);
+  const face = (pts, normal, color, both) => {
+    const mid = pts.reduce((m, p) => add(m, p, 1 / pts.length), [0, 0, 0]);
+    let facing = dot(normal, sub(eye, mid));
+    if (facing < 0) { if (!both) return; normal = normal.map(v => -v); }
+    faces.push({pts, z: depth(mid), fill: lit(color, normal)});
+  };
+  let offset = 0;
+  s.stages.forEach((g, gi) => {
+    // stage colours match the body each stage ends up as
+    const owner = b.index || (gi === 0 ? 0 : D.bodies.findIndex(o => o.index && o.name === g.name));
+    const tint = RGB[Math.max(owner, 0) % 3], R = g.diameter / 2, L = g.nose ? g.nose.length : 0;
+    const rings = [];                                   // [station, radius, colour of the band below it]
+    if (L) for (let i = 0; i <= 7; i++) { const u = (i / 7) ** 1.6; rings.push([u * L, R * noseRadius(g.nose.kind, u), tint]); }
+    else rings.push([0, 0, DARK], [0, R, tint], [.1, R, PAINT]);
+    if (L) rings.at(-1)[2] = PAINT;
+    const from = rings.at(-1)[0];
+    const turns = g.transitions || [];
+    const radiusAt = x => turns.reduce((r, t) => x >= t.position + t.length ? t.aft_diameter / 2
+      : x > t.position ? mix(t.fore_diameter, t.aft_diameter, (x - t.position) / t.length) / 2 : r,
+      turns.length ? turns[0].fore_diameter / 2 : R);
+    const stations = [1, 2, 3, 4, 5, 6, 7, 8].map(i => mix(from, g.length, i / 8))
+      .concat(turns.flatMap(t => [t.position, t.position + t.length]).filter(x => x > from && x <= g.length))
+      .sort((p, q) => p - q);
+    for (const x of stations) rings.push([x, radiusAt(x), PAINT]);
+    rings.push([g.length, 0, DARK]);
+    for (let i = 0; i + 1 < rings.length; i++) {
+      const [x0, r0, color] = rings[i], [x1, r1] = rings[i + 1];
+      const flat = x1 === x0, tail = flat && i > 0;
+      for (let j = 0; j < SEG; j++) {
+        const a0 = j * 2 * Math.PI / SEG, a1 = (j + 1) * 2 * Math.PI / SEG;
+        const slope = flat ? 0 : (r1 - r0) / (x1 - x0);
+        const normal = flat ? n.map(v => tail && r1 === 0 ? -v : v) : norm(add(dir((a0 + a1) / 2), n, slope));
+        face([at(offset + x0, r0, a0), at(offset + x0, r0, a1), at(offset + x1, r1, a1), at(offset + x1, r1, a0)],
+          normal, flat ? DARK : color);
+      }
+    }
+    if (g.fins) for (let j = 0; j < g.fins.count; j++) {
+      const f = g.fins, a = (j + .5) * 2 * Math.PI / f.count, x = offset + f.position;
+      face([at(x, R, a), at(x + f.sweep, R + f.span, a), at(x + f.sweep + f.tip_chord, R + f.span, a), at(x + f.root_chord, R, a)],
+        dir(a + Math.PI / 2), tint, true);
+    }
+    offset += g.length;
+  });
+  if (s.open) {
+    const d = s.canopy * k, tip = add(s.pos, n, s.cg * k), rim = add(tip, [0, 0, 1], d * 1.35), tint = RGB[b.index % 3];
+    const dome = (v, a) => add(rim, [Math.cos(a) * Math.cos(v) * d / 2, Math.sin(a) * Math.cos(v) * d / 2, Math.sin(v) * d * .38]);
+    for (let j = 0; j < 14; j++) {
+      const a0 = j * Math.PI / 7, a1 = a0 + Math.PI / 7;
+      faces.push({cord: [dome(0, a0), tip], z: depth(rim) + .01});
+      for (let i = 0; i < 4; i++) {
+        const v0 = i * Math.PI / 8, v1 = v0 + Math.PI / 8, a = (a0 + a1) / 2, v = (v0 + v1) / 2;
+        face([dome(v0, a0), dome(v0, a1), dome(v1, a1), dome(v1, a0)],
+          [Math.cos(a) * Math.cos(v), Math.sin(a) * Math.cos(v), Math.sin(v)], j % 2 ? PAINT : tint, true);
+      }
+    }
+  }
+}
+function drawShadow(s, k) {
+  const drop = p => { const h = Math.max(p[2], 0) / SUN[2]; return [p[0] - SUN[0] * h, p[1] - SUN[1] * h, 0]; };
+  const a = drop(add(s.pos, s.nose, s.cg * k)), z = drop(add(s.pos, s.nose, (s.cg - s.length) * k));
+  const d = depth(a);
+  if (s.pos[2] > 80 || d < NEAR) return;
+  c.lineCap = 'round';
+  line([a, z], `rgba(58,32,48,${.42 * (1 - s.pos[2] / 80)})`, F * s.stages[0].diameter * k / d);
+  c.lineCap = 'butt';
+}
+function drawFlame(b, s, k, fat, t) {
+  if (!(s.thrust > 0) || b.index) return;
+  const R = s.stages[0].diameter / 2, power = s.thrust / b.maxThrust, flick = 1 + .09 * Math.sin(t * 97) + .06 * Math.sin(t * 211);
+  const root = add(s.pos, s.nose, (s.cg - s.length) * k);
+  if (depth(root) > 1) {
+    const [x, y, z] = project(root), r = Math.min(F * (.5 + .7 * power) * k * flick / z, H * .4);
+    const glow = c.createRadialGradient(x, y, 0, x, y, r);
+    glow.addColorStop(0, 'rgba(255,190,110,.75)'); glow.addColorStop(.35, 'rgba(255,130,60,.25)'); glow.addColorStop(1, 'rgba(255,110,40,0)');
+    c.globalCompositeOperation = 'lighter';
+    c.fillStyle = glow; c.fillRect(x - r, y - r, r * 2, r * 2);
+    c.globalCompositeOperation = 'source-over';
+  }
+  for (const [len, w, color] of [[2.3, 1, '#ff6a2a90'], [1.55, .8, '#ffa23ee0'], [.95, .55, '#ffe08a'], [.5, .34, '#fffdf2']]) {
+    const tip = add(root, s.nose, -len * (.35 + .65 * power) * flick * k);
+    if (depth(root) < NEAR || depth(tip) < NEAR) return;
+    const a = project(root), z = project(tip), dx = z[0] - a[0], dy = z[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    const r = F * R * w * k * fat / a[2], ux = -dy / l * r, uy = dx / l * r;
+    c.beginPath(); c.moveTo(a[0] + ux, a[1] + uy);
+    c.quadraticCurveTo(a[0] + ux * 1.25 + dx * .5, a[1] + uy * 1.25 + dy * .5, z[0], z[1]);
+    c.quadraticCurveTo(a[0] - ux * 1.25 + dx * .5, a[1] - uy * 1.25 + dy * .5, a[0] - ux, a[1] - uy);
+    c.fillStyle = color; c.fill();
+  }
+}
+function drawBodies(t) {
+  let biggest = 1;
+  const list = D.bodies.filter(b => t >= b.start).map(b => ({b, s: stateAt(b, t)}))
+    .filter(o => depth(o.s.pos) > NEAR).sort((p, q) => depth(q.s.pos) - depth(p.s.pos));
+  for (const {b, s} of list) {
+    const px = F * s.length / depth(s.pos), want = mode === 'whole' ? 58 : 34;
+    const k = Math.max(1, want / px), fat = 1 + clamp((k - 1) * .4, 0, 1.4), faces = [];
+    if (b.index === follow || mode !== 'chase') biggest = Math.max(biggest, k);
+    drawShadow(s, k);
+    drawFlame(b, s, k, fat, t);
+    rocketFaces(b, s, k, fat, faces);
+    faces.sort((p, q) => q.z - p.z);
+    for (const f of faces) {
+      if (f.cord) { line(f.cord, '#f2f0ee', 1); continue; }
+      if (f.pts.some(p => depth(p) < NEAR)) continue;
+      c.beginPath();
+      f.pts.forEach((p, i) => { const q = project(p); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); });
+      c.closePath(); c.fillStyle = f.fill; c.fill();
+      c.strokeStyle = f.fill; c.lineWidth = .7; c.stroke();       // hides seams between faces
+    }
+    if (D.bodies.length > 1 && t >= D.bodies[1].start && (mode === 'whole' ? !s.landed : b.index !== follow)) label(b.name, s.pos, 16, 4);
+  }
+  return biggest;
+}
+
+// ---------- readouts ----------
+const fmt = (v, d = 0) => v.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+function followed(t) { return t < D.bodies[follow].start ? D.bodies[0] : D.bodies[follow]; }
+function readout(b, s, t, scale) {
+  const w = windAt(s.z), still = s.landed;
+  const dist = Math.hypot(s.x, s.y);
+  $('r-alt').textContent = fmt(Math.max(s.z, 0));
+  $('r-speed').textContent = fmt(still ? 0 : s.speed);
+  $('r-mach').textContent = fmt(still ? 0 : s.mach, 2);
+  $('r-acc').textContent = fmt(still ? 0 : s.accel / G, 1);
+  $('r-aoa').textContent = s.aoa === null || still || s.speed < 5 ? '–' : `${fmt(s.aoa, 1)}°`;
+  $('r-thrust').textContent = fmt(s.thrust);
+  $('r-dist').textContent = fmt(dist);
+  $('r-wind').textContent = fmt(Math.hypot(...w), 1);
+  $('phase').style.setProperty('--tint', COLORS[b.index % 3]);
+  const e = D.events.findLast(e => e.body === b.index && e.t <= t + 1e-6);
+  $('phase').textContent = (D.bodies.length > 1 ? `${t < (D.bodies[1].start) ? 'Full stack' : b.name}: ` : '') + (e ? e.phase : 'On the pad');
+  $('note').textContent = (scale > 1.05 ? `Rocket drawn ${fmt(scale, scale < 10 ? 1 : 0)}× larger to stay visible` : 'True scale') +
+    (s.open ? '. Swing under the parachute is a simple pendulum model' : '');
+}
+
+// ---------- timeline ----------
+const track = $('track'), svg = track.firstElementChild;
+const TOP = Math.max(...D.bodies.map(b => Math.max(...b.samples.z)));
+let tw = 1, th = 1, base = 1;
+// Square-root time: the busy first seconds get room, the long descent takes less.
+const tx = t => Math.sqrt(t / T_END) * tw;
+const timeAt = x => clamp(x / tw, 0, 1) ** 2 * T_END;
+const ty = z => base - Math.max(z, 0) / TOP * (base - 22);
+function drawTrack() {
+  tw = track.clientWidth; th = track.clientHeight; base = th - 21;
+  let grid = '', last = -1e9;
+  for (const t of [0, 2, 5, 10, 20, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600, 900]) {
+    const x = tx(t);
+    if (t > T_END || x - last < 46 || x > tw - 14) continue;
+    last = x;
+    grid += `<path d="M${x} ${base}v4" stroke="rgba(190,205,245,.4)"/><text x="${x}" y="${th - 3}" text-anchor="${t ? 'middle' : 'start'}">${t} s</text>`;
+  }
+  let fills = '', curves = '';
+  D.bodies.forEach((b, i) => {
+    const s = b.samples, pts = s.t.map((t, j) => `${tx(t).toFixed(1)} ${ty(s.z[j]).toFixed(1)}`).join('L');
+    fills += `<path d="M${pts}L${tx(b.end).toFixed(1)} ${base}L${tx(s.t[0]).toFixed(1)} ${base}Z" fill="url(#fill${i % 3})"/>`;
+    curves += `<path d="M${pts}" fill="none" stroke="${COLORS[i % 3]}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  });
+  const fade = COLORS.map((color, i) => `<linearGradient id="fill${i}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${color}" stop-opacity=".34"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient>`).join('');
+  const pins = JUMPS.map(e => {
+    const b = D.bodies[e.body], x = tx(e.t), y = ty(stateAt(b, e.t).z);
+    return `<circle class="pin" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="#1a2647" stroke="${COLORS[e.body % 3]}" stroke-width="2"><title>${e.label.replace(/&/g, '&amp;').replace(/</g, '&lt;')}, ${fmt(e.t, 1)} s</title></circle>`;
+  }).join('');
+  const b = D.bodies[0], peak = tx(b.samples.t[b.iTop]), flip = peak > tw - 140;
+  svg.innerHTML = `<defs>${fade}<clipPath id="flown"><rect id="flown-rect" x="-6" y="-6" height="${th + 12}" width="0"/></clipPath></defs>` +
+    `<path d="M0 ${base}H${tw}" stroke="rgba(190,205,245,.28)"/>${grid}` +
+    `<g opacity=".34">${curves}</g><g clip-path="url(#flown)">${fills}${curves}</g>` +
+    `<g id="head-mark"><path d="M0 4V${base}" stroke="#ffc59a" stroke-width="1.5"/><circle cy="4" r="5" fill="#ffc59a"/></g>${pins}` +
+    `<text class="peak" x="${peak + (flip ? -10 : 10)}" y="14" text-anchor="${flip ? 'end' : 'start'}">Peak ${fmt(b.samples.z[b.iTop])} m</text>`;
+}
+
+// ---------- playback ----------
+let time = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, before = null, dirty = true;
+// Auto: real time through the action, quick through long parachute descents.
+function autoRate(t) {
+  const b = D.bodies[0];
+  if (!b.chutes.length) return 1;
+  if (t < b.chutes[0].t + 4) return 1;
+  const marks = D.events.filter(e => e.body === follow && e.t > b.chutes[0].t).map(e => e.t);
+  const gap = Math.min(...marks.map(m => t < m ? m - t : Math.max(t - m - 2, 0)), Infinity);
+  return clamp(1 + (gap - 1) * 2, 1, 16);
+}
+function setPlaying(on) { playing = on; before = null; $('play').textContent = on ? 'Pause' : 'Play'; $('play').toggleAttribute('data-on', on); dirty = true; }
+function seek(t) { time = clamp(t, 0, T_END); dirty = true; }
+
+function draw() {
+  const b = followed(time), s = stateAt(b, time);
+  aim(s);
+  drawWorld(); drawPad(); drawSmoke(time); drawPaths(time); drawSpecks(s);
+  const scale = drawBodies(time);
+  readout(b, s, time, scale);
+  $('clock').innerHTML = `<small>T+</small>${fmt(time, 1)} <small>s</small>`;
+  $('head-mark')?.setAttribute('transform', `translate(${tx(time)})`);
+  $('flown-rect')?.setAttribute('width', tx(time) + 6);
+  track.setAttribute('aria-valuenow', time.toFixed(1));
+  track.setAttribute('aria-valuetext', `${time.toFixed(1)} seconds, ${$('phase').textContent}`);
+  markJumps();
+}
+let current = -1;
+// Light up the milestones flown so far and keep the latest one in sight.
+function markJumps() {
+  const row = $('jumps'), latest = JUMPS.findLastIndex(e => e.t <= time + 1e-6);
+  [...row.children].forEach((n, i) => {
+    n.classList.toggle('past', i <= latest);
+    n.classList.toggle('now', i === latest);
+  });
+  if (latest === current) return;
+  current = latest;
+  const n = row.children[Math.max(latest, 0)];
+  row.scrollTo({left: n.offsetLeft - row.offsetLeft - row.clientWidth / 3});
+}
+function frame(now) {
+  if (playing) {
+    if (before !== null) time += Math.min((now - before) / 1000, .1) * (+$('rate').value || autoRate(time));
+    before = now;
+    if (time >= T_END) { time = T_END; setPlaying(false); }
+    dirty = true;
+  }
+  if (dirty) { dirty = false; draw(); }
+  requestAnimationFrame(frame);
+}
+
+// ---------- controls ----------
+const JUMPS = D.events.filter((e, i) => D.events.findIndex(o => o.t === e.t && o.label === e.label) === i);
+const button = (text, on, color) => {
+  const n = document.createElement('button');
+  if (color) { const dot = document.createElement('i'); dot.style.background = color; n.append(dot); }
+  n.append(text); n.onclick = on; return n;
+};
+const press = (box, i) => box.querySelectorAll('button').forEach((n, j) => n.setAttribute('aria-pressed', i === j));
+function setMode(m) { mode = m; press($('cams'), Object.keys(CAMS).indexOf(m)); dirty = true; }
+function setFollow(i) { follow = i; press($('follow'), i); dirty = true; }
+Object.entries(CAMS).forEach(([key, cam]) => $('cams').append(button(cam.label, () => setMode(key))));
+D.bodies.forEach((b, i) => $('follow').append(button(b.name, () => setFollow(i), COLORS[i % 3])));
+$('follow').hidden = D.bodies.length < 2;
+JUMPS.forEach(e => {
+  const n = button(e.label, () => { if (mode === 'chase' && D.bodies.length > 1) setFollow(e.body); seek(e.t); });
+  const s = document.createElement('span'); s.textContent = `${fmt(e.t, 1)} s`; n.append(s); $('jumps').append(n);
+});
+const toggle = () => { if (!playing && time >= T_END) time = 0; setPlaying(!playing); };
+$('play').onclick = toggle;
+const zoom = k => { const cam = CAMS[mode]; cam.zoom = clamp(cam.zoom * k, .08, 12); dirty = true; };
+$('zoom-in').onclick = () => zoom(1.3);
+$('zoom-out').onclick = () => zoom(1 / 1.3);
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0012)); }, {passive: false});
+const fingers = new Map();
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); });
+canvas.addEventListener('pointermove', e => {
+  const was = fingers.get(e.pointerId);
+  if (!was) return;
+  const now = [e.clientX, e.clientY], other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
+  if (other) zoom(Math.hypot(now[0] - other[0], now[1] - other[1]) / Math.max(Math.hypot(was[0] - other[0], was[1] - other[1]), 1));
+  else {
+    const cam = CAMS[mode];
+    cam.yaw -= (now[0] - was[0]) * .006;
+    cam.pitch = clamp(cam.pitch + (now[1] - was[1]) * .005, mode === 'chase' ? -1.4 : .02, 1.5);
+  }
+  fingers.set(e.pointerId, now); dirty = true;
+});
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => fingers.delete(e.pointerId));
+const scrub = e => seek(timeAt(e.clientX - track.getBoundingClientRect().left));
+track.addEventListener('pointerdown', e => {
+  track.setPointerCapture(e.pointerId);
+  const pin = [...svg.querySelectorAll('.pin')].indexOf(e.target);   // pins jump to the exact event
+  if (pin < 0) scrub(e); else seek(JUMPS[pin].t);
+});
+track.addEventListener('pointermove', e => { if (track.hasPointerCapture(e.pointerId)) scrub(e); });
+addEventListener('keydown', e => {
+  if (e.target.matches('select') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === ' ' && !e.target.matches('button')) toggle();
+  else if (e.key === 'ArrowRight') seek(time + (e.shiftKey ? 5 : .5));
+  else if (e.key === 'ArrowLeft') seek(time - (e.shiftKey ? 5 : .5));
+  else if (e.key === 'Home') seek(0);
+  else if (e.key === 'End') seek(T_END);
+  else return;
+  e.preventDefault();
+});
+const watch = new ResizeObserver(() => {
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  W = $('view').clientWidth; H = $('view').clientHeight;
+  canvas.width = W * ratio; canvas.height = H * ratio;
+  c.setTransform(ratio, 0, 0, ratio, 0, 0);
+  drawTrack(); draw();
+});
+track.setAttribute('aria-valuemax', T_END.toFixed(1));
+setMode('chase'); setFollow(0); setPlaying(playing);
+watch.observe($('view')); watch.observe(track); watch.observe($('hud'));
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
